@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>顧客ランク判定</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--ink:#16202e;--sub:#5d6877;--line:#d9dee5;--chip:#eef1f5;--on:#16202e;--onink:#fff;
+--S:#0b7a53;--A:#1d5fd1;--B:#b26a00;--C:#b3261e;--rc:#16202e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--surface:#18202a;--ink:#e8edf3;--sub:#9aa6b4;--line:#2b3644;--chip:#222c38;--on:#e8edf3;--onink:#10151c;--S:#3fcf9b;--A:#6ea2ff;--B:#f0a53a;--C:#ff7b72}}
+:root[data-theme="dark"]{--bg:#10151c;--surface:#18202a;--ink:#e8edf3;--sub:#9aa6b4;--line:#2b3644;--chip:#222c38;--on:#e8edf3;--onink:#10151c;--S:#3fcf9b;--A:#6ea2ff;--B:#f0a53a;--C:#ff7b72}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",Meiryo,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:10}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:12px 16px}
+.bar-in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:16px}
+.rank{width:64px;height:64px;border-radius:14px;background:var(--rc);color:var(--onink);display:grid;place-items:center;font-size:40px;font-weight:900;line-height:1;transition:background .2s}
+.sc{flex:1}
+.sc b{font-size:28px;font-weight:900}
+.sc span{color:var(--sub);font-size:13px;display:block}
+button.reset{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+main{max-width:720px;margin:0 auto;padding:16px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;font-size:15px;padding:0;margin-bottom:8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{position:relative}
+.opts input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.opts span{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.4}
+.opts em{font-style:normal;font-weight:700;font-size:12px;color:var(--sub)}
+.opts input:checked+span{background:var(--on);color:var(--onink);border-color:var(--on)}
+.opts input:checked+span em{color:inherit}
+.opts input:focus-visible+span{outline:3px solid var(--A);outline-offset:2px}
+.legend-note{color:var(--sub);font-size:13px;margin:0 0 20px}
+.tbl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 20px;font-size:13px}
+.tbl div{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;text-align:center}
+.tbl b{display:block;font-size:20px;font-weight:900}
+</style>
+</head>
+<body>
+<div class="bar"><div class="bar-in">
+<div class="rank" id="rank" aria-live="polite">–</div>
+<div class="sc"><b id="score">0</b><b> 点</b><span id="note">項目を選ぶとランクが出ます</span></div>
+<button class="reset" id="reset" type="button">リセット</button>
+</div></div>
+<main>
+<div class="tbl">
+<div><b style="color:var(--S)">S</b>3点以上</div>
+<div><b style="color:var(--A)">A</b>0〜2点</div>
+<div><b style="color:var(--B)">B</b>-1〜-3点</div>
+<div><b style="color:var(--C)">C</b>-4点以下</div>
+</div>
+<p class="legend-note">該当しない項目は「その他」のままにしてください(0点)。</p>
+<form id="f" onsubmit="return false"></form>
+</main>
+<script>
+var G=[
+["流入経路",[["Organic / KUZEN / CS相談",3],["Facebook",-1]]],
+["自由に使えるお金",[["ない(借金返済にあてている/赤字)",3],["ない(毎月ギリギリの生活)/トントン",2],["5万円以上ある",-1]]],
+["年齢",[["24歳以下",2],["50歳以上",-2]]],
+["年収",[["201〜400万円",1],["〜200万円 / 収入なし",-1]]],
+["性別",[["男性",-3]]],
+["投資経験",[["3年以上",-3]]],
+["職業",[["専業主婦",-3],["個人事業主 / 会社役員・経営者",-2],["産休・育休中 / 無職",-2]]],
+["必要としているサポート",[["もっとお金を増やす方法を知りたい",-2],["今の方法でよいのか不安(プロに見直してほしい)",-2]]],
+["現在の資産",[["答えたくない",-1]]],
+["受験回数",[["2回以上の受験者",-1]]],
+["きっかけ",[["特典目的(Amazonギフトカード等・参加特典など)",-1]]]
+];
+var f=document.getElementById("f");
+G.forEach(function(g,i){
+  var fs=document.createElement("fieldset"),lg=document.createElement("legend"),d=document.createElement("div");
+  lg.textContent=g[0];d.className="opts";
+  var all=[["その他",0]].concat(g[1]);
+  all.forEach(function(o,j){
+    var l=document.createElement("label"),r=document.createElement("input"),s=document.createElement("span");
+    r.type="radio";r.name="g"+i;r.value=o[1];r.checked=(j===0);
+    s.textContent=o[0];
+    if(o[1]!==0){var e=document.createElement("em");e.textContent=(o[1]>0?"+":"")+o[1];s.appendChild(e);}
+    l.appendChild(r);l.appendChild(s);d.appendChild(l);
+  });
+  fs.appendChild(lg);fs.appendChild(d);f.appendChild(fs);
+});
+function calc(){
+  var t=0;f.querySelectorAll("input:checked").forEach(function(x){t+=Number(x.value)});
+  var k=t>=3?"S":t>=0?"A":t>=-3?"B":"C";
+  var m={S:"S ランク(3点以上)",A:"A ランク(0〜2点)",B:"B ランク(-1〜-3点)",C:"C ランク(-4点以下)"};
+  var R=document.getElementById("rank");
+  R.textContent=k;R.style.setProperty("--rc","var(--"+k+")");
+  document.getElementById("score").textContent=(t>0?"+":"")+t;
+  document.getElementById("note").textContent=m[k];
+}
+f.addEventListener("change",calc);
+document.getElementById("reset").addEventListener("click",function(){f.reset();calc();window.scrollTo({top:0,behavior:"smooth"})});
+calc();
+</script>
+</body>
+</html>
